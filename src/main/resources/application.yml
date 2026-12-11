@@ -1,0 +1,186 @@
+micronaut:
+  application:
+    name: billing-service
+  server:
+    default-content-type: application/json
+    cors:
+      enabled: true
+      configurations:
+        web:
+          allowed-origins:
+            - https://local.billing.io:3000
+          allowed-methods: [ GET, POST, PUT, PATCH, DELETE, OPTIONS ]
+          allowed-headers: [ Authorization, Content-Type, X-Requested-With, Accept, Origin ]
+  metrics:
+    enabled: true
+    export:
+      newrelic:
+        enabled: true # Needed for custom metrics
+        apiKey: ${NEW_RELIC_LICENSE_KEY:}
+        serviceName: ${NEW_RELIC_APP_NAME:billing-api}
+        step: PT1M
+    binders: # Agent will send these metrics
+      jvm:
+        enabled: false
+      web:
+        enabled: false
+      uptime:
+        enabled: false
+      processor:
+        enabled: false
+      files:
+        enabled: false
+      logback:
+        enabled: false
+  router:
+    static-resources:
+      billing-docs-public-res:
+        paths: classpath:META-INF/swagger/views/swagger-ui/res
+        mapping: /billing-docs/public/res/**
+      billing-docs-public-spec:
+        paths: classpath:META-INF/swagger
+        mapping: /billing-docs/public/swagger/**
+      billing-docs-public:
+        paths: classpath:META-INF/swagger/views/swagger-ui/public
+        mapping: /billing-docs/public/**
+      billing-docs-private-res:
+        paths: classpath:META-INF/swagger/views/swagger-ui/res
+        mapping: /billing-docs/private/res/**
+      billing-docs-private-spec:
+        paths: classpath:META-INF/swagger
+        mapping: /billing-docs/private/swagger/**
+      billing-docs-private:
+        paths: classpath:META-INF/swagger/views/swagger-ui/private
+        mapping: /billing-docs/private/**
+  security:
+    authentication: bearer
+    oauth2:
+      enabled: false
+    endpoints:
+      login:
+        enabled: false
+      logout:
+        enabled: false
+    token:
+      jwt:
+        enabled: false # We check jwt on API Gateway, and we use custom public tokens
+      propagation:
+        enabled: true
+        header:
+          header-name: "Authorization"
+          enabled: true
+        service-id-regex: "(users-api|cases-api|tokens-api)"
+    intercept-url-map:
+      - access: isAnonymous()
+        pattern: /billing-docs/**
+      - access: isAnonymous()
+        pattern: /v1/billing-integrations/**
+      - access: isAnonymous()
+        pattern: /v1/billing/usage/reverse
+      - access: isAnonymous()
+        pattern: /v1/billing/profile/**
+        http-method: POST # ONLY FOR POST. API Gateway handles the other methods
+      - access: isAuthenticated()
+        pattern: /v1/**
+  http:
+    services:
+      users-api:
+        urls:
+          - ${API_BASE_URL:`http://127.0.0.1:8000`}
+        connection-pool-idle-timeout: 30s
+        read-timeout: 10s
+        connect-timeout: 3s
+        max-connections: 20
+      tokens-api:
+        urls:
+          - ${API_BASE_URL:`http://127.0.0.1:8000`}
+        connection-pool-idle-timeout: 30s
+        read-timeout: 10s
+        connect-timeout: 3s
+        max-connections: 20
+      cases-api:
+        urls:
+          - ${API_BASE_URL:`http://127.0.0.1:8000`}
+        connection-pool-idle-timeout: 30s
+        read-timeout: 10s
+        connect-timeout: 3s
+        max-connections: 20
+      chargebee-api:
+        urls:
+          - https://${CHARGEBEE_SITE:example-site}.chargebee.com # TODO: Changeme in PROD
+        read-timeout: 15s
+        connect-timeout: 5s
+        max-connections: 10
+  serde:
+    serialization:
+      inclusion: ALWAYS
+  openapi:
+    enabled: true
+    security-schemes:
+      BearerAuth:
+        type: http
+        scheme: bearer
+        bearerFormat: JWT
+
+datasources:
+  default:
+    db-type: postgres
+    dialect: POSTGRES
+    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:billing}?currentSchema=${DB_SCHEMA:public}
+    username: ${DB_USERNAME:billing_user}
+    password: ${DB_PASSWORD:}
+    transaction-manager-enabled: true
+    schema-generate: NONE
+    minimum-idle: 2
+    maximum-pool-size: 10
+
+flyway:
+  datasources:
+    default:
+      enabled: true
+      baseline-on-migrate: true
+      auto-migrate: true
+      default-schema: ${DB_SCHEMA:public}
+      schemas:
+        - ${DB_SCHEMA:public}
+      locations:
+        - classpath:db/migration
+
+aws:
+  region: ${AWS_REGION:us-east-1}
+  sqs:
+    billing-profile-updates-queue-url: ${BILLING_PROFILE_UPDATES_QUEUE_URL:}
+
+logger:
+  levels:
+    io.micronaut.security: INFO
+    io.micronaut.flyway: DEBUG
+    org.flywaydb: DEBUG
+
+chargebee:
+  api-key: ${CHARGEBEE_API_KEY}
+  webhook:
+    username: ${CHARGEBEE_WEBHOOK_USERNAME}
+    password: ${CHARGEBEE_WEBHOOK_PASSWORD}
+  callback-base-url: ${CHARGEBEE_CALLBACK_BASE_URL:https://local.portal.io:3000}
+  checkout:
+    redirect-url: ${chargebee.callback-base-url}/billing
+    cancel-url: ${chargebee.callback-base-url}/billing
+  portal:
+    redirect-url: ${chargebee.callback-base-url}/billing
+app:
+  metadata:
+    service-name: ${NEW_RELIC_APP_NAME:billing-api}
+    service-version: "1.0.0"
+    environment: ${ENVIRONMENT:local}
+    host: ${HOST_INSTANCE_ID:unknown-host}
+
+billing:
+  reverse:
+    window: PT1H
+    token: ${BILLING_REVERSE_TOKEN}
+  internal-auth:
+    token: ${UMS_API_TOKEN}
+  sub-account:
+    max-balance: ${BILLING_SUB_ACCOUNT_MAX_BALANCE:500}

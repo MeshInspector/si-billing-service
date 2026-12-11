@@ -1,0 +1,39 @@
+micronaut:
+  application:
+    name: billing-service-test
+  security:
+    enabled: false
+  metrics:
+    enabled: false
+    export:
+      newrelic:
+        enabled: false
+      cloudwatch:
+        enabled: false
+
+aws:
+  region: us-east-1
+  access-key: test
+  secret-key: test
+
+flyway:
+  datasources:
+    default:
+      enabled: true # g_partman & pg_cron are unavailable in testcontainers, so we need to run flyway migrations for tests without them
+      locations:
+        - classpath:db/migration-test
+
+chargebee:
+  api-key: test-api-key
+  webhook:
+    username: test-webhook-user
+    password: test-webhook-pass
+  callback-base-url: http://localhost:8080
+
+billing:
+  reverse:
+    token: test-reverse-token
+  internal-auth:
+    token: test-internal-auth-token
+  sub-account:
+    max-balance: 500
