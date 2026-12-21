@@ -11,4 +11,8 @@ interface BillingOperationPriceOverrideRepository : CoroutinePageableCrudReposit
         billingAccountId: Long,
         operationCode: String
     ): BillingOperationPriceOverride?
+
+    suspend fun findByBillingAccountId(billingAccountId: Long): List<BillingOperationPriceOverride>
+
+    suspend fun deleteByBillingAccountIdAndOperationCode(billingAccountId: Long, operationCode: String): Int
 }

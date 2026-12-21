@@ -8,4 +8,5 @@ import io.smileinspector.billingservice.entity.BillingOperationCatalog
 @JdbcRepository(dialect = Dialect.POSTGRES)
 interface BillingOperationCatalogRepository : CoroutinePageableCrudRepository<BillingOperationCatalog, String> {
     suspend fun findByOperationCodeAndIsActiveTrue(operationCode: String): BillingOperationCatalog?
+    suspend fun findByIsActiveTrueOrderByOperationCode(): List<BillingOperationCatalog>
 }
