@@ -120,6 +120,20 @@ class OperationPriceControllerIntegrationTest(
                 ex.status shouldBe HttpStatus.NOT_FOUND
             }
 
+            it("[200] /current returns the prices of the caller's account with overrides applied") {
+                val accountUid = createAccount()
+                putOverride(accountUid, aligner, 300)
+                coEvery { userSecurityContext.getAccountUid() } returns accountUid
+
+                val items = client.toBlocking().retrieve(
+                    HttpRequest.GET<Any>("/v1/billing/operation-prices/current"),
+                    OperationPriceListResponse::class.java,
+                ).items
+
+                items.first { it.operationCode == aligner }.effectiveCreditsCost.compareTo(BigDecimal("300")) shouldBe 0
+                items.first { it.operationCode == retainer }.effectiveCreditsCost.compareTo(BigDecimal("2")) shouldBe 0
+            }
+
             it("[400] rejects a negative price") {
                 val accountUid = createAccount()
 
